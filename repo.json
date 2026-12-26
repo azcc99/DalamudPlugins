@@ -1,0 +1,17 @@
+[
+  {
+    "Author": "azcc99 (foot IK by hbyunjoe)",
+    "Name": "Terrain Feet",
+    "InternalName": "TerrainFeet",
+    "AssemblyVersion": "0.2.1.0",
+    "Punchline": "Feet that land on stairs and slopes.",
+    "Description": "Foot inverse kinematics that reacts to terrain. Use /footik.",
+    "ApplicableVersion": "any",
+    "DalamudApiLevel": 15,
+    "RepoUrl": "https://github.com/azcc99/DalamudPlugins",
+    "LastUpdate": 1798286446,
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/azcc99/DalamudPlugins/main/plugins/TerrainFeet/latest.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/azcc99/DalamudPlugins/main/plugins/TerrainFeet/latest.zip",
+    "DownloadLinkTesting": "https://raw.githubusercontent.com/azcc99/DalamudPlugins/main/plugins/TerrainFeet/latest.zip"
+  }
+]
