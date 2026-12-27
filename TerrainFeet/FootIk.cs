@@ -58,6 +58,8 @@ internal sealed unsafe class FootIk : IDisposable
     internal float RollStrength;
     internal bool SoftKnee;
     internal bool Emotes;
+    /// <summary>0..1: how much moving feet ignore single steps and stay near the game's animation.</summary>
+    internal float MoveSmooth;
     internal bool GPose;
     internal WorldGround? World;
     /// <summary>Where the followed characters stand this frame (what the model reader scans round).</summary>
@@ -600,6 +602,9 @@ internal sealed unsafe class FootIk : IDisposable
             var gh = c.Ground[1 + f * 2];
             var gt = c.Ground[2 + f * 2];
             var heelNormal = c.Normal[1 + f * 2];
+            var smooth = Math.Clamp(MoveSmooth, 0f, 1f) * mv;
+            float rampHeel = gh, rampToe = gt;
+            var rampNormal = heelNormal;
             if (WorldReady)
             {
                 gh = SeenGround(aw.X, aw.Z, gh, heelNormal, agree, out heelNormal);
@@ -607,11 +612,17 @@ internal sealed unsafe class FootIk : IDisposable
                 // While walking, a swinging foot looks a little ahead for the next tread.
                 var sp = c.FootSpeed[f];
                 dir.Y = 0f;
-                if (mv > 0f && float.IsFinite(sp) && sp > FootPlan.StanceFast && dir.Length() > 1e-4f)
+                if (mv > 0f && MoveSmooth < 0.01f && float.IsFinite(sp) && sp > FootPlan.StanceFast && dir.Length() > 1e-4f)
                 {
                     var p = tw + Vector3.Normalize(dir) * MathF.Min(sp * 0.06f, 0.3f);
                     if (World!.Ground(p.X, p.Z, gt + (0.4f - GroundPiece.Up), out var gw, out _) && gw > gt) gt = gw;
                 }
+            }
+            if (smooth > 0f)
+            {
+                if (float.IsFinite(rampHeel)) gh = float.Lerp(gh, rampHeel, smooth);
+                if (float.IsFinite(rampToe)) gt = float.Lerp(gt, rampToe, smooth);
+                heelNormal = Vector3.Normalize(Vector3.Lerp(heelNormal, rampNormal, smooth));
             }
             floorY[f] = gh + MathF.Min(A[f].Y, map.StandAnkle) * sy;
             var hw = ToWorld(skel, H[f]);
@@ -625,7 +636,8 @@ internal sealed unsafe class FootIk : IDisposable
         }
         var rootSeen = float.NaN;
         if (WorldReady && c.RayDone[0] && float.IsFinite(c.Ground[0]))
-            rootSeen = SeenGround(c.RayAt[0].X, c.RayAt[0].Z, c.Ground[0], Vector3.UnitY, agree, out _);
+            rootSeen = float.Lerp(SeenGround(c.RayAt[0].X, c.RayAt[0].Z, c.Ground[0], Vector3.UnitY, agree, out _), c.Ground[0],
+                Math.Clamp(MoveSmooth, 0f, 1f) * mv);
         var inp = new FootPlan.Input
         {
             Eligible = c.Eligible && c.HaveRays,
@@ -644,13 +656,25 @@ internal sealed unsafe class FootIk : IDisposable
         };
         c.Plan.Update(inp, out var plan);
         if (mv > 0.5f && c.Plan.W > 0.5f) walkingNow++;
-        if (c.Steps != null) c.Steps.IkDrop = c.Plan.Drop;
+        // Moving: keep only part of the correction, so the walk and run cycles stay recognisable.
+        var calm = Math.Clamp(MoveSmooth, 0f, 1f) * mv;
+        var keep = 1f - 0.6f * calm;
+        if (c.Steps != null) c.Steps.IkDrop = c.Plan.Drop * keep;
         if (-c.Plan.Drop > largestDrop) largestDrop = -c.Plan.Drop;
         var any = false;
         for (var f = 0; f < 2; f++)
         {
             var shift = f == 0 ? plan.ShiftL : plan.ShiftR;
             var pitch = f == 0 ? plan.PitchL : plan.PitchR;
+            var weight = f == 0 ? plan.WeightL : plan.WeightR;
+            if (calm > 0f && weight > 0.001f)
+            {
+                // Damp the step height from the undropped body; the cap stops knees folding on steep stairs.
+                var cap = float.Lerp(0.65f * legW, 0.12f * legW, calm);
+                var rel = shift / weight + inp.Applied;
+                shift = (Math.Clamp(rel * keep, -cap, cap) - inp.Applied) * weight;
+                pitch *= keep;
+            }
             var side = f == 0 ? plan.SideL : plan.SideR;
             // Standing: measure the ankle as drawn now (body drop included) and never leave it under the floor.
             var still = c.Plan.W * (1f - c.Moving);

@@ -2,7 +2,7 @@
   "Author": "azcc99 (foot IK by hbyunjoe)",
   "Name": "Terrain Feet",
   "InternalName": "TerrainFeet",
-  "AssemblyVersion": "0.2.1.0",
+  "AssemblyVersion": "0.2.2.0",
   "Punchline": "Feet that land on stairs and slopes.",
   "Description": "Foot inverse kinematics that reacts to terrain. Use /footik.",
   "ApplicableVersion": "any",
