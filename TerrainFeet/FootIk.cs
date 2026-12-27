@@ -60,6 +60,8 @@ internal sealed unsafe class FootIk : IDisposable
     internal bool Emotes;
     /// <summary>0..1: how much moving feet ignore single steps and stay near the game's animation.</summary>
     internal float MoveSmooth;
+    internal float StopTime = 0.7f;     // seconds from walking to the standing pose
+    internal float StandDrop = 0.5f;    // share of the body drop used when standing
     internal bool GPose;
     internal WorldGround? World;
     /// <summary>Where the followed characters stand this frame (what the model reader scans round).</summary>
@@ -129,6 +131,7 @@ internal sealed unsafe class FootIk : IDisposable
         public Vector2 Vel;
         public Vector2 Grad;
         public float Moving;
+        public float Settle;    // follows Moving up fast and down slowly
         public readonly Vector3[] PrevAt = new Vector3[5];
         public bool HavePrevAt;
         public readonly Vector3[] FootW = new Vector3[2];
@@ -459,6 +462,7 @@ internal sealed unsafe class FootIk : IDisposable
         c.HavePos = true;
         c.SpeedWeight = 1f - LegIk.SmoothStep(StandSpeed, WalkSpeed, c.Speed);
         c.Moving = walking ? LegIk.SmoothStep(StandSpeed, WalkSpeed, c.Speed) : 0f;
+        c.Settle = LegIk.Approach(c.Settle, c.Moving, frameDt / (c.Moving > c.Settle ? 0.15f : MathF.Max(StopTime, 0.05f)));
         var ch = (Character*)o;
         var m = ch->Mode;
         var emote = GPose || Emotes && (m == CharacterModes.EmoteLoop || m == CharacterModes.InPositionLoop || m == CharacterModes.Performance);
@@ -584,7 +588,7 @@ internal sealed unsafe class FootIk : IDisposable
         }
         var legW = map.LegLength * sy;
         Span<FootPlan.Foot> feetIn = stackalloc FootPlan.Foot[2];
-        var mv = c.Moving;
+        var mv = LegIk.SmoothStep(0f, 1f, c.Settle);
         var agree = AgreeFor(c.Grad.Length());
         Span<float> floorY = stackalloc float[2];   // lowest the ankle may be drawn, in the world
         for (var f = 0; f < 2; f++)
@@ -659,7 +663,7 @@ internal sealed unsafe class FootIk : IDisposable
         // Moving: keep only part of the correction, so the walk and run cycles stay recognisable.
         var calm = Math.Clamp(MoveSmooth, 0f, 1f) * mv;
         var keep = 1f - 0.6f * calm;
-        if (c.Steps != null) c.Steps.IkDrop = c.Plan.Drop * keep;
+        if (c.Steps != null) c.Steps.IkDrop = c.Plan.Drop * keep * float.Lerp(Math.Clamp(StandDrop, 0f, 1f), 1f, mv);
         if (-c.Plan.Drop > largestDrop) largestDrop = -c.Plan.Drop;
         var any = false;
         for (var f = 0; f < 2; f++)
@@ -677,7 +681,7 @@ internal sealed unsafe class FootIk : IDisposable
             }
             var side = f == 0 ? plan.SideL : plan.SideR;
             // Standing: measure the ankle as drawn now (body drop included) and never leave it under the floor.
-            var still = c.Plan.W * (1f - c.Moving);
+            var still = c.Plan.W * (1f - mv);
             if (still > 0f && float.IsFinite(floorY[f]))
             {
                 var under = floorY[f] - ToWorld(skel, A[f]).Y - shift;

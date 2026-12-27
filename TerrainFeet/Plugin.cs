@@ -14,7 +14,7 @@ public sealed class Config : IPluginConfiguration
 {
     public int Version { get; set; } = 1;
     public bool Enabled = true, Others = true, Walking = true, Emotes, SoftKnee = true, ShowRays, InGpose, RealSteps = true;
-    public float SideTilt = 0f, Skirt = 1f, MoveSmooth = 0.75f;
+    public float SideTilt = 0f, Skirt = 1f, MoveSmooth = 0.75f, StopTime = 0.7f, StandDrop = 0.5f;
 }
 
 public sealed class Plugin : IDalamudPlugin
@@ -66,6 +66,8 @@ public sealed class Plugin : IDalamudPlugin
         feet.SoftKnee = config.SoftKnee;
         feet.Emotes = config.Emotes;
         feet.MoveSmooth = config.MoveSmooth;
+        feet.StopTime = config.StopTime;
+        feet.StandDrop = config.StandDrop;
         feet.GPose = gpose;
         feet.World = config.RealSteps ? world : null;
         feet.Frame(Interop, Scanner, on, config.Others, config.Skirt, (float)fw.UpdateDelta.TotalSeconds, aloft, body, config.Walking);
@@ -85,6 +87,8 @@ public sealed class Plugin : IDalamudPlugin
             changed |= Toggle("Nearby characters too", ref config.Others, "Also adjust up to 10 of the closest characters within 20 yalms, not only yours.");
             changed |= Toggle("While walking and running", ref config.Walking, "Keep adjusting while moving. Off, the effect fades out once you move.");
             changed |= Slider("Stair smoothing while moving", ref config.MoveSmooth, "Higher gives smoother walking and running on stairs, but feet follow individual steps less closely. 0 follows every step. Standing is not affected.");
+            changed |= Slider("Stop transition (seconds)", ref config.StopTime, "How long feet and body take to settle after you stop. Higher is gentler.");
+            changed |= Slider("Body drop when standing", ref config.StandDrop, "How far the body lowers on uneven ground. Lower means less dip, but the lower foot may not quite reach.");
             changed |= Toggle("During standing emotes", ref config.Emotes, "Adjust during looping emotes and performances where the character stays on their feet.");
             changed |= Toggle("Soft knee", ref config.SoftKnee, "Eases the leg as it approaches full stretch, so the knee does not snap straight when reaching down.");
             changed |= Slider("Sideways foot tilt", ref config.SideTilt, "Rolls the foot left or right to lie flat on ground that slopes across it. 0 is off, 1 is full (up to 15 degrees).");
